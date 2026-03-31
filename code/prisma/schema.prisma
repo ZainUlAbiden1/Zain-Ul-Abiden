@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  user
+  admin
+}
+
+enum SubscriptionTier {
+  Basic
+  Pro
+  Enterprise
+}
+
+enum BillingCycle {
+  Monthly
+  Yearly
+}
+
+enum SubscriptionStatus {
+  active
+  inactive
+}
+
+model User {
+  id            String         @id @default(uuid())
+  externalId    String         @unique
+  email         String         @unique
+  role          Role           @default(user)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  chatMessages  ChatMessage[]
+  monthlyUsages MonthlyUsage[]
+  subscriptions Subscription[]
+  sessions      UserSession[]
+
+  @@index([externalId])
+  @@map("users")
+}
+
+model ChatMessage {
+  id               String   @id @default(uuid())
+  userId           String
+  question         String
+  answer           String
+  promptTokens     Int
+  completionTokens Int
+  totalTokens      Int
+  createdAt        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("chat_messages")
+}
+
+model MonthlyUsage {
+  id               String @id @default(uuid())
+  userId           String
+  month            Int
+  year             Int
+  freeMessagesUsed Int    @default(0)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, month, year])
+  @@map("monthly_usages")
+}
+
+model Subscription {
+  id                String             @id @default(uuid())
+  userId            String
+  tier              SubscriptionTier
+  billingCycle      BillingCycle
+  maxMessages       Int
+  remainingMessages Int
+  price             Float
+  startDate         DateTime
+  endDate           DateTime
+  renewalDate       DateTime
+  autoRenew         Boolean            @default(true)
+  status            SubscriptionStatus @default(active)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([userId, status])
+  @@map("subscriptions")
+}
+
+model UserSession {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@map("user_sessions")
+}
+
+model UsedNonce {
+  id        String   @id @default(uuid())
+  nonce     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+  @@map("used_nonces")
+}
